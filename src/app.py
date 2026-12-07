@@ -117,5 +117,9 @@ def unregister_from_activity(activity_name: str, email: str):
     if email not in participants:
         raise HTTPException(status_code=404, detail="Student not signed up for this activity")
 
-    participants[:] = [participant for participant in participants if participant != email]
+    while True:
+        try:
+            participants.remove(email)
+        except ValueError:
+            break
     return {"message": f"Unregistered {email} from {activity_name}"}
