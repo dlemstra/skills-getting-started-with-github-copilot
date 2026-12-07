@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
   let latestActivitiesRequest = 0;
+  let pendingFocusButton = null;
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -15,6 +16,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (requestId !== latestActivitiesRequest) {
         return;
       }
+
+      const activeElement = document.activeElement;
+      const focusedButton = activeElement.closest(".remove-participant")
+        || (activeElement === document.body && pendingFocusButton?.disabled
+          ? pendingFocusButton : null);
+      let focusTarget = null;
 
       // Clear loading message
       activitiesList.innerHTML = "";
@@ -34,6 +41,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <p><strong>Schedule:</strong> ${details.schedule}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
         `;
+        const activityHeading = activityCard.querySelector("h4");
+        activityHeading.tabIndex = -1;
 
         const participants = document.createElement("div");
         participants.className = "participants";
@@ -43,13 +52,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (details.participants.length > 0) {
           const list = document.createElement("ul");
-          details.participants.forEach((email) => {
+          details.participants.forEach((email, index) => {
             const item = document.createElement("li");
             const participantEmail = document.createElement("span");
             participantEmail.textContent = email;
             const removeButton = document.createElement("button");
             removeButton.type = "button";
             removeButton.className = "remove-participant";
+            removeButton.dataset.activity = name;
+            removeButton.dataset.email = email;
+            removeButton.dataset.index = index;
             removeButton.setAttribute("aria-label", `Unregister ${email} from ${name}`);
             removeButton.innerHTML = `
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -61,6 +73,9 @@ document.addEventListener("DOMContentLoaded", () => {
             errorMessage.className = "participant-error";
             errorMessage.setAttribute("role", "alert");
             removeButton.addEventListener("click", async () => {
+              if (document.activeElement === removeButton) {
+                pendingFocusButton = removeButton;
+              }
               removeButton.disabled = true;
               errorMessage.textContent = "";
               try {
@@ -93,6 +108,12 @@ document.addEventListener("DOMContentLoaded", () => {
         activityCard.appendChild(participants);
 
         activitiesList.appendChild(activityCard);
+        if (focusedButton?.dataset.activity === name) {
+          const buttons = [...activityCard.querySelectorAll(".remove-participant")];
+          focusTarget = buttons.find((button) => button.dataset.email === focusedButton.dataset.email)
+            || buttons[Math.min(Number(focusedButton.dataset.index), buttons.length - 1)]
+            || activityHeading;
+        }
 
         // Add option to select dropdown
         const option = document.createElement("option");
@@ -101,6 +122,8 @@ document.addEventListener("DOMContentLoaded", () => {
         activitySelect.appendChild(option);
       });
       activitySelect.value = selectedActivity;
+      pendingFocusButton = null;
+      focusTarget?.focus();
     } catch (error) {
       if (requestId !== latestActivitiesRequest) {
         return;
